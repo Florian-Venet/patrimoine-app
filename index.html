@@ -117,7 +117,7 @@ nav button.on{color:var(--gold)}
   <div class="logo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#e8c07d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6-4 12"/></svg></div>
   <h3>Patrimoine</h3>
   <p>Saisis ta phrase secrète pour déverrouiller tes données.</p>
-  <input id="pw" type="password" autocomplete="current-password" placeholder="Phrase secrète">
+  <input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Phrase secrète">
   <button id="go">Déverrouiller</button>
   <div class="err" id="err"></div>
 </div>
@@ -205,9 +205,11 @@ async function decrypt(pw){
   return JSON.parse(new TextDecoder().decode(pt));
 }
 async function unlock(pw,silent){
+  pw=(pw||"").trim();
   try{
     const D=await decrypt(pw);store.set("pw",pw);$("#lock").style.display="none";render(D);
-  }catch(e){store.del("pw");if(!silent)$("#err").textContent=e.message.includes("introuvables")?e.message:"Phrase incorrecte";}
+  }catch(e){if(e.name==="OperationError"){store.del("pw");if(!silent)$("#err").textContent="Phrase incorrecte (vérifie majuscules et espaces)";}
+    else if(!silent)$("#err").textContent="Connexion impossible : "+e.message;}
 }
 $("#go").onclick=()=>unlock($("#pw").value);
 $("#pw").onkeydown=e=>{if(e.key==="Enter")unlock($("#pw").value)};
