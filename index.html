@@ -223,7 +223,8 @@ function areaChart(el,pts,opt={}){ // pts: [{d, v, parts?}]
   const vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),iv=pts.filter(p=>p.inv!=null).map(p=>p.inv);
   const lo0=Math.min(mn,...iv),hi0=Math.max(mx,...iv),pad=(hi0-lo0)*.04||Math.abs(hi0)*.02||1;
   const lo=lo0-pad,hi=hi0+pad,unit=opt.unit||"€";
-  const x=i=>P.l+i*(W-P.l-P.r)/Math.max(pts.length-1,1),y=v=>P.t+(hi-v)*(H-P.t-P.b)/(hi-lo);
+  const T=pts.map(p=>new Date(p.d).getTime()),t0=T[0],t1=T[T.length-1],span=Math.max(t1-t0,1);
+  const xt=t=>P.l+(t-t0)*(W-P.l-P.r)/span,x=i=>xt(T[i]),y=v=>P.t+(hi-v)*(H-P.t-P.b)/(hi-lo);
   const col=opt.color||"#e8c07d",id="g"+Math.random().toString(36).slice(2);
   const line=pts.map((p,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(p.v).toFixed(1)).join("");
   const area=line+`L${x(pts.length-1)},${y(lo)}L${x(0)},${y(lo)}Z`;
@@ -232,7 +233,8 @@ function areaChart(el,pts,opt={}){ // pts: [{d, v, parts?}]
     grid+=`<line x1="${P.l}" x2="${W-P.r}" y1="${yy}" y2="${yy}" stroke="#1d2027"/><text x="${P.l+2}" y="${yy-4}" fill="#555a66" font-size="10">${kfmt(v)}</text>`}
   const pill=(v,yy,above)=>{const t=kfmt(v)+" "+unit,w=t.length*6.3+16,ty=above?yy-24:yy+6;
     return `<line x1="${P.l}" x2="${W-P.r}" y1="${yy}" y2="${yy}" stroke="#4a4f5c" stroke-dasharray="4 4"/><rect x="${W-P.r-w}" y="${ty}" width="${w}" height="18" rx="9" fill="#1f222a"/><text x="${W-P.r-w/2}" y="${ty+12.5}" fill="#a3a7b3" font-size="11" text-anchor="middle">${t}</text>`};
-  const ticks=[0,Math.floor((pts.length-1)/2),pts.length-1].filter((v,i,a)=>a.indexOf(v)===i);
+  const near=t=>{let b=0;T.forEach((v,i)=>{if(Math.abs(v-t)<Math.abs(T[b]-t))b=i});return b};
+  const ticks=[0,near(t0+span/2),pts.length-1].filter((v,i,a)=>a.indexOf(v)===i);
   const dl=d=>{const span=(new Date(pts[pts.length-1].d)-new Date(pts[0].d))/864e5;return span<=62?new Date(d).toLocaleDateString("fr-FR",{day:"numeric",month:"short"}):mlabel(d)};
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
   ${grid}${pill(mx,y(mx),true)}${pill(mn,y(mn),false)}
@@ -243,7 +245,7 @@ function areaChart(el,pts,opt={}){ // pts: [{d, v, parts?}]
   const svg=el.querySelector("svg"),tip=el.querySelector(".tip"),cx=el.querySelector(".cx"),cd=el.querySelector(".cd");
   const fv=opt.unit==="$"?usd:eur;
   const move=ev=>{const r=svg.getBoundingClientRect(),t=ev.touches?ev.touches[0]:ev,px=(t.clientX-r.left)*W/r.width;
-    const i=Math.max(0,Math.min(pts.length-1,Math.round((px-P.l)/((W-P.l-P.r)/Math.max(pts.length-1,1))))),p=pts[i];
+    const i=near(t0+(px-P.l)*span/(W-P.l-P.r)),p=pts[i];
     cx.setAttribute("x1",x(i));cx.setAttribute("x2",x(i));cx.setAttribute("opacity",.35);cd.setAttribute("cx",x(i));cd.setAttribute("cy",y(p.v));cd.setAttribute("opacity",1);
     tip.innerHTML=`<b class="num">${fv(p.v)}</b><div class="muted" style="margin-bottom:${p.parts||p.inv!=null?6:0}px">${new Date(p.d).toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})}</div>`+
       (p.inv!=null?`<div class="row"><i style="background:#8a93a6"></i>Investi<em class="num">${eur(p.inv)}</em></div><div class="row">Plus-value<em class="num ${p.v-p.inv>=0?"up":"down"}">${sgn(p.v-p.inv,eur)}</em></div>`:"")+
