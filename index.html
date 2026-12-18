@@ -108,6 +108,14 @@ nav button.on{color:var(--gold)}
 .mdet .grid div{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--ink3)}
 .mdet .grid b{display:block;font-size:17px;color:var(--ink);margin-top:2px}
 .note{margin-top:12px;font-size:13px;color:var(--ink2);background:var(--card2);border-radius:12px;padding:10px 12px}
+.xp{display:none;margin:2px 0 4px 48px;padding:10px 12px;background:var(--card2);border-radius:12px;font-size:13px}
+.xp.on{display:block;animation:fade .2s ease}
+.xp .g{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.xp .g div{color:var(--ink3);font-size:12px}.xp .g b{display:block;color:var(--ink);font-size:14px;font-weight:600}
+.xp .wh{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);color:var(--ink3);font-size:12px}
+.xp .wh span{display:flex;justify-content:space-between;color:var(--ink2);margin-top:3px}
+.list .row.tap{cursor:pointer}
+.more{width:100%;margin-top:8px;background:var(--card2);border:0;color:var(--gold);font:600 14px inherit;padding:11px;border-radius:12px}
 .foot{color:var(--ink3);font-size:12px;text-align:center;margin-top:18px}
 .foot button{background:none;border:0;color:var(--ink3);text-decoration:underline;font:inherit;margin-top:6px}
 </style>
@@ -147,7 +155,8 @@ nav button.on{color:var(--gold)}
     <div class="card"><h2>Évolution <span>valeur · - - investi</span></h2><div class="chart" id="c-cr"></div><div class="seg" id="rng-cr"></div></div>
     <div class="card"><h2>Répartition</h2><div class="donut"><div class="dc" id="d-cr"></div><div class="legend" id="cr-leg"></div></div></div>
     <div class="card"><h2>Performance <span>vs prix d'achat</span></h2><div class="chart" id="c-crperf"></div></div>
-    <div class="card"><h2>Positions <span id="cr-n"></span></h2><div class="list" id="cr-list"></div></div>
+    <div class="card"><h2>Positions ouvertes <span id="cr-n"></span></h2><div class="list" id="cr-list"></div></div>
+    <div class="card"><h2>Positions clôturées <span id="cl-n"></span></h2><div class="list" id="cl-list"></div></div>
   </section>
 
   <section class="view" id="v-bourse">
@@ -366,7 +375,25 @@ function render(D){
   donut($("#d-cr"),$("#cr-leg"),colorize(fold(P.map(p=>({name:p.sym,value:p.value})))),[usd(cv),"crypto"],usd);
   perfBars($("#c-crperf"),P.filter(p=>p.value>=100&&p.invested>0).map(p=>({name:p.sym,pct:(p.value/p.invested-1)*100})));
   $("#cr-n").textContent=P.length+" lignes";
-  $("#cr-list").innerHTML=P.map(p=>{const pl=p.invested?(p.value/p.invested-1)*100:0,w=p.value/cv*100;return `<div class="row"><div class="av">${p.sym.slice(0,4)}</div><div class="mid"><div class="t">${p.sym} <span class="muted" style="font-weight:400;font-size:13px">${p.name}</span></div><div class="d num">${fmt(p.qty,p.qty<10?4:p.qty<1000?2:0)} · ${usd(p.price,p.price<1?4:2)} · <span class="${p.d24>=0?"up":"down"}">${pct(p.d24)}</span></div><div class="w"><i style="width:${w}%"></i></div></div><div class="r"><div class="t num">${usd(p.value)}</div><div class="d num"><span class="${pl>=0?"up":"down"}">${pct(pl)}</span> · ${fmt(w)} %</div></div></div>`}).join("");
+  const q=v=>fmt(v,v<10?4:v<1000?2:0),pc=v=>usd(v,v<1?(v<0.01?6:4):2),cls=v=>v>=0?"up":"down";
+  const openRow=(p,i)=>{const pl=p.value-p.invested,plp=p.invested?pl/p.invested*100:0,w=p.value/cv*100,d24=p.value-p.value/(1+p.d24/100),pru=p.qty?p.invested/p.qty:0;
+    return `<div class="row tap" data-x="o${i}"><div class="av">${p.sym.slice(0,4)}</div><div class="mid"><div class="t">${p.sym} <span class="muted" style="font-weight:400;font-size:13px">${p.name}</span></div><div class="d num">${fmt(w)} % du portefeuille</div></div><div class="r"><div class="t num">${usd(p.value)}</div><div class="d num"><span class="${cls(d24)}">${sgn(d24,usd)}</span> · <span class="${cls(pl)}">${pct(plp)}</span></div></div></div>
+    <div class="xp" id="xo${i}"><div class="g">
+      <div>Quantité<b class="num">${q(p.qty)}</b></div><div>Cours<b class="num">${pc(p.price)}</b></div>
+      <div>Prix de revient (PRU)<b class="num">${pc(pru)}</b></div><div>Investi<b class="num">${usd(p.invested)}</b></div>
+      <div>Plus-value latente<b class="num ${cls(pl)}">${sgn(pl,usd)}</b><span class="${cls(pl)}">${pct(plp)}</span></div><div>24 h<b class="num ${cls(d24)}">${sgn(d24,usd)}</b><span class="${cls(d24)}">${pct(p.d24)}</span></div>
+      <div>Déjà réalisé<b class="num ${cls(p.real||0)}">${sgn(p.real||0,usd)}</b></div><div>Valeur en €<b class="num">${eur(p.value*D.fx)}</b></div>
+    </div>${p.where&&p.where.length?`<div class="wh">Où<br>${p.where.map(([c,v])=>`<span><em style="font-style:normal">${c}</em><b class="num" style="font-weight:600">${q(v)}</b></span>`).join("")}</div>`:""}</div>`};
+  const CL=(C.closed||[]),clT=CL.reduce((s,c)=>s+c.real,0);
+  const closedRow=(c,i)=>`<div class="row tap" data-x="c${i}"><div class="av">${c.sym.slice(0,4)}</div><div class="mid"><div class="t">${c.sym} <span class="muted" style="font-weight:400;font-size:13px">${c.name}</span></div><div class="d">Clôturée</div></div><div class="r"><div class="t num ${cls(c.real)}">${sgn(c.real,usd)}</div><div class="d num">${sgn(c.real_e,eur)}</div></div></div>
+    <div class="xp" id="xc${i}"><div class="g"><div>Résultat réalisé<b class="num ${cls(c.real)}">${sgn(c.real,usd)}</b></div><div>En euros<b class="num ${cls(c.real_e)}">${sgn(c.real_e,eur)}</b></div>
+      <div>Cours actuel<b class="num">${c.price?pc(c.price):"—"}</b></div><div>Opérations<b class="num">${c.nops||"—"}</b></div></div></div>`;
+  const listN=(el,items,row,n=5)=>{let all=false;const draw=()=>{el.innerHTML=(all?items:items.slice(0,n)).map(row).join("")+(items.length>n?`<button class="more">${all?"Réduire":"Voir tout ("+items.length+")"}</button>`:"");
+      const b=el.querySelector(".more");if(b)b.onclick=()=>{all=!all;draw()}};
+    el.onclick=e=>{const r=e.target.closest(".row.tap");if(!r)return;const x=el.querySelector("#x"+r.dataset.x);if(x)x.classList.toggle("on")};draw()};
+  listN($("#cr-list"),P,openRow);
+  $("#cl-n").innerHTML=CL.length?`${CL.length} lignes · <span class="${cls(clT)}">${sgn(clT,usd)}</span>`:"";
+  listN($("#cl-list"),CL,closedRow);
   // Bourse
   const B=D.bourse,bt=B.envelopes.reduce((s,e)=>s+e.value,0),bv=B.envelopes.reduce((s,e)=>s+e.verse,0);
   $("#bo-total").textContent=eur(bt);
